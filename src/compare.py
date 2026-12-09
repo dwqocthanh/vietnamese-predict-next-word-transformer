@@ -4,6 +4,8 @@ from pathlib import Path
 rows = []
 for p in sorted(Path("results").glob("*.json")):
     r = json.loads(p.read_text(encoding="utf-8"))
+    if not isinstance(r, dict):
+        continue
     rows.append(
         (
             p.stem,
@@ -14,7 +16,7 @@ for p in sorted(Path("results").glob("*.json")):
         )
     )
 
-w_name = max([len("Mô hình")] + [len(r) for r in rows])
+w_name = max([len("Mô hình")] + [len(r[0]) for r in rows])
 print(f"| {'Mô hình':<{w_name}} | Tham số (M) | ppl/âm tiết | Top-1 | Top-3 |")
 print(f"|{'-' * (w_name + 2)}|-------------|-------------|-------|-------|")
 for name, par, ppl, t1, t3 in rows:
