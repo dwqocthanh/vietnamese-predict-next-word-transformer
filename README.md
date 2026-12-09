@@ -5,7 +5,7 @@ Hệ thống dự đoán từ tiếp theo (**Top-3 Next-Word Prediction**) và g
 ## 1. Cài đặt môi trường
 
 ```bash
-git clone [https://github.com/dwqocthanh/vietnamese-predict-next-word-transformer.git](https://github.com/dwqocthanh/vietnamese-predict-next-word-transformer.git)
+git clone https://github.com/dwqocthanh/vietnamese-predict-next-word-transformer.git
 cd vietnamese-predict-next-word-transformer
 
 python3 -m venv .venv
@@ -33,11 +33,17 @@ pip install -r requirements.txt
 
 ## 3. Huấn luyện lại với bộ dữ liệu mới
 
-Đặt các file văn bản `.txt` vào thư mục `data/raw/`, sau đó chạy tuần tự:
+Pipeline chuẩn bị dữ liệu được điều phối thống nhất qua **`src/config.py`** (chung mức trần `MAX_TRAIN_MB = 70` MB cho tập `train`) với 3 chế độ tự động:
+
+1. **Dùng trực tiếp dataset Hugging Face:** Điền tên repo vào `HF_DATASET` (ví dụ `"vietgpt/binhvq_news_vi"`), hệ thống stream trực tiếp mà không cần tải cả kho dữ liệu.
+2. **Dùng văn phong tự chuẩn bị:** Để trống `HF_DATASET = ""` và đặt các file `.txt` vào `data/raw/` (hỗ trợ quét đệ quy mọi thư mục con).
+3. **Tự động lọc theo tác giả / thể loại:** Khi `HF_DATASET = ""` và `data/raw/` đang trống, `src/fetch_corpus.py` tự động lọc lần lượt danh sách tác giả/chủ đề trong `STYLE_QUERY` từ `tmnam20/Vietnamese-Book-Corpus` và lưu thành các file `.txt` vào `data/raw/`.
+
+Sau khi chọn nguồn dữ liệu trong `src/config.py`, chạy tuần tự:
 
 ```bash
-# 1. Làm sạch & chia tập train/val/test theo file (90/5/5)
-python -m src.data_prep --raw data/raw --max-train-mb 0
+# 1. Thu thập (nếu cần), làm sạch & chia tập train/val/test theo file (90/5/5)
+python -m src.data_prep
 
 # 2. Huấn luyện tokenizer SentencePiece 8k (cho LSTM & Mini-GPT)
 python -m src.tokenizer_compare --train --hf
@@ -48,7 +54,7 @@ python -m src.run_scratch --model gpt  --steps 4000 --batch 64 --lr 6e-4
 
 # 4. Đánh giá Zero-shot & Fine-tune GPT-2 tiếng Việt (Hướng B)
 python -m src.finetune --model chronopt-research/vietnamese-gpt2-base --zero-shot-only --name zs_chronopt
-python -m src.finetune --steps 2700 --batch 16 --block 256 --lr 5e-5 --eval-every 250 --out models/final
+python -m src.finetune --steps 4000 --batch 16 --block 256 --lr 1e-4 --eval-every 250 --out models/final
 
 # 5. Xuất biểu đồ & bảng so sánh kết quả
 python -m src.plot_curves lstm gpt
