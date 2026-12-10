@@ -5,11 +5,12 @@ PRETRAINED = "chronopt-research/vietnamese-gpt2-base"
 
 MAX_TRAIN_MB = 70
 
-# Điền tên dataset Hugging Face nếu muốn chạy thẳng dữ liệu chuẩn (vd: "vietgpt/binhvq_news_vi").
+# Điền tên dataset Hugging Face nếu muốn chạy thẳng dữ liệu chuẩn
+# (vd: "vietgpt/binhvq_news_vi").
 HF_DATASET = ""
 
 # Dùng khi HF_DATASET = "" và data/raw/ đang trống.
-# Từ khóa lọc tác giả / chủ đề trong kho văn học (vd: "Nguyễn Nhật Ánh", "Nguyễn Hiến Lê", "truyện ngắn", "kiếm hiệp").
+# Từ khóa lọc tác giả / chủ đề trong kho văn học
 # Để rỗng "" nếu muốn lấy ngẫu nhiên từ kho văn học mặc định.
 STYLE_QUERY = [
     "Nguyễn Nhật Ánh",
