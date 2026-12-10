@@ -8,13 +8,30 @@ from src.config import PRETRAINED, PROC_DIR, SPM_PREFIX
 
 def train_spm(vocab_size=8000):
     Path("models").mkdir(exist_ok=True)
+    train_file = Path(PROC_DIR) / "train.txt"
+
+    if not train_file.exists():
+        raise FileNotFoundError(f"Không tìm thấy dữ liệu huấn luyện: {train_file}")
+    if train_file.stat().st_size == 0:
+        raise RuntimeError("train.txt đang rỗng. Hãy chạy lại src.data_prep trước.")
+
+    with train_file.open("r", encoding="utf-8") as f:
+        valid_lines = sum(1 for line in f if len(line.split()) >= 3)
+    if valid_lines == 0:
+        raise RuntimeError(
+            "train.txt không có câu hợp lệ (ít nhất 3 từ). "
+            "Hãy kiểm tra dữ liệu đầu vào và bước làm sạch."
+        )
+
+    print(f"SentencePiece: {valid_lines:,} câu hợp lệ.")
     spm.SentencePieceTrainer.train(
-        input=f"{PROC_DIR}/train.txt",
+        input=str(train_file),
         model_prefix=SPM_PREFIX,
         vocab_size=vocab_size,
         model_type="bpe",
         character_coverage=1.0,  # giữ đủ ký tự có dấu tiếng Việt
         input_sentence_size=2_000_000,
+        max_sentence_length=16384,
         shuffle_input_sentence=True,
         pad_id=0,
         unk_id=1,

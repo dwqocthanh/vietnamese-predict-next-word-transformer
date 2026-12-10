@@ -20,12 +20,14 @@ BOILERPLATE = re.compile(
     re.IGNORECASE,
 )
 CHU_TRUNG = re.compile(r"[\u4e00-\u9fff]+")
+NGAT_CAU = re.compile(r"(?<=[.!?…])\s+")
+URL_RE = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
+MAX_SENTENCE_CHARS = 16384
 
 
 def clean_line(line):
-    if BOILERPLATE.search(line):
-        return ""
     line = html.unescape(line)
+    line = URL_RE.sub(" ", line)
     line = CHU_TRUNG.sub("", line)
     line = unicodedata.normalize("NFC", line)
     line = DINH_CHU.sub(r"\1 \2", line)
@@ -33,12 +35,50 @@ def clean_line(line):
     return line
 
 
+def iter_clean_lines(raw, min_words=3):
+    """Làm sạch, tách câu và chia nhỏ các đoạn quá dài thành dòng train."""
+    line = clean_line(raw)
+    if not line:
+        return
+
+    # Nếu một dòng quá dài, tách câu.
+    parts = (
+        NGAT_CAU.split(line) if len(line) > 1000 or BOILERPLATE.search(line) else [line]
+    )
+
+    for seg in parts:
+        seg = seg.strip()
+        if not seg or BOILERPLATE.search(seg):
+            continue
+
+        # Chia tiếp đoạn không có dấu kết câu để SentencePiece không bỏ qua.
+        if len(seg) > MAX_SENTENCE_CHARS:
+            chunks = []
+            current = []
+            current_chars = 0
+            for word in seg.split():
+                extra = len(word) + (1 if current else 0)
+                if current and current_chars + extra > MAX_SENTENCE_CHARS:
+                    chunks.append(" ".join(current))
+                    current = [word]
+                    current_chars = len(word)
+                else:
+                    current.append(word)
+                    current_chars += extra
+            if current:
+                chunks.append(" ".join(current))
+        else:
+            chunks = [seg]
+
+        for chunk in chunks:
+            if len(chunk.split()) >= min_words:
+                yield chunk
+
+
 def read_lines(path, min_words=3):
     with open(path, "r", encoding="utf-8", errors="replace") as f:
         for raw in f:
-            line = clean_line(raw)
-            if len(line.split()) >= min_words:
-                yield line
+            yield from iter_clean_lines(raw, min_words=min_words)
 
 
 def split_files(files, seed=42, val_frac=0.05, test_frac=0.05):
@@ -99,8 +139,7 @@ def load_hf_stream(repo_id, max_train_mb=MAX_TRAIN_MB, docs_per_group=200, min_w
     for row in ds:
         text = max((v for v in row.values() if isinstance(v, str)), key=len, default="")
         for raw in text.splitlines():
-            line = clean_line(raw)
-            if len(line.split()) >= min_words:
+            for line in iter_clean_lines(raw, min_words=min_words):
                 buf.append(line)
                 total_bytes += len(line.encode("utf-8")) + 1
 
